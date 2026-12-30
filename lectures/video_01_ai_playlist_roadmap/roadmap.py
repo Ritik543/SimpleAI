@@ -1,9 +1,29 @@
-"""Video 01: Build Real AI Projects — Playlist Roadmap & Core Architecture.
+"""
+===============================================================================
+Video 01: Build Real AI Projects — Playlist Roadmap & Core Architecture
+===============================================================================
 
-Practical overview of the progression taught in Video 1:
-Basic AI Assistant -> Prompt Engineering -> Tool Calling -> RAG ->
-AI Agents -> MCP -> Persistent Memory -> Multi-Agent Systems (CrewAI) ->
-LangChain/LangGraph -> Production Readiness.
+Key Points:
+- Course progression: Basic AI Assistant -> Prompt Engineering -> Tool Calling ->
+  RAG -> AI Agents -> MCP -> Persistent Memory -> Multi-Agent Systems -> Production.
+- Core learning habit: Run -> Observe Error -> Understand Each Line -> Learn from Mistakes.
+
+Overview:
+    Introduces the complete learning path from writing a single Python script
+    that talks to a local LLM all the way to building autonomous, multi-agent,
+    production-ready AI systems without relying on heavy paid frameworks.
+
+What You Learn in This Video:
+    1. Full Curriculum Progression:
+       - Basic AI Assistant  -> Prompt Engineering -> Tool Calling
+       - RAG (Retrieval)     -> AI Agents          -> MCP (Model Context Protocol)
+       - Persistent Memory   -> Multi-Agent        -> Production Readiness
+    2. Why Build From Scratch First:
+       - Understanding raw API calls, message history, and tool loops makes
+         frameworks like LangChain/CrewAI easy to debug later.
+    3. Core Learning Habit:
+       - Run -> Observe Error -> Understand Each Line -> Learn from Mistakes.
+===============================================================================
 """
 
 from dataclasses import dataclass
