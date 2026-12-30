@@ -1,0 +1,16 @@
+Hiring Process at Zarvex Technologies
+
+Stage 1: Application Screening
+Recruiters review resumes for relevant technical and communication skills within 5 business days.
+
+Stage 2: Online Coding Assessment
+Shortlisted candidates complete a 60-minute problem-solving assessment covering data structures and algorithms.
+
+Stage 3: Technical Interview 1
+A 45-minute session focused on core programming fundamentals, debugging, and past project experience.
+
+Stage 4: Technical Interview 2 (System Design)
+Candidates design a scalable backend or AI service and discuss trade-offs, reliability, and trade-off decisions.
+
+Stage 5: Hiring Manager & Culture Fit
+Final discussion covering team collaboration, career goals, notice period, and offer expectations.

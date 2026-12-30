@@ -1,0 +1,16 @@
+Root Cause Analysis (RCA) Documentation
+
+Incident ID: RCA-2026-014
+Summary: Elevated API latency on the checkout service for 22 minutes on March 12.
+
+Root Cause
+A database index was missing on the orders.customer_id column after a schema migration, causing full table scans during peak traffic.
+
+Impact
+Approximately 8% of checkout requests exceeded the 3-second timeout threshold. No customer data was lost.
+
+Resolution
+Added the missing composite index on (customer_id, created_at) and rolled out connection pool tuning.
+
+Preventive Actions
+Added automated query-plan checks to the CI pipeline and load-tested migrations on staging before production deployment.

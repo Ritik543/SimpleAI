@@ -1,5 +1,5 @@
 
-# My SimpleAI Notebook — Videos 01 to 13
+# My SimpleAI Notebook — Videos 01 to 14
 
 > Written like personal handwritten notebook notes while watching the playlist. Every term is explained in plain English with mini diagrams, traces, and margin notes — read top → bottom to revise everything in one go.
 
@@ -7,7 +7,7 @@
 
 ## Overall Flow (the whole story on 1 line)
 
-`Setup Ollama` → `1 API call` → `.env + while loop` → `memory (messages[])` → `system prompt` → `tool calling` → `tool with params` → `agent loop (chained tools)` → `debug logs + MAX_STEPS` → `streaming` → `streaming agent + Ctrl+C` → `RAG Part 1 (embeddings + cosine similarity)`
+`Setup Ollama` → `1 API call` → `.env + while loop` → `memory (messages[])` → `system prompt` → `tool calling` → `tool with params` → `agent loop (chained tools)` → `debug logs + MAX_STEPS` → `streaming` → `streaming agent + Ctrl+C` → `RAG Part 1 (embeddings + cosine similarity)` → `RAG Part 2 (doc search + 4 limitations)`
 
 Every video just fixes **one problem** from the video before it:
 
@@ -26,6 +26,7 @@ Every video just fixes **one problem** from the video before it:
 | 11  | Streaming      | [streaming_basics.py](video_11_streaming_responses/streaming_basics.py)                     | Word-by-word reply             |
 | 12  | Stream + Tools | [streaming_agent.py](video_12_streaming_agent_ctrl_c/streaming_agent.py)                    | Live text + tools + `Ctrl+C`   |
 | 13  | RAG Part 1     | [embeddings_cosine_demo.py](video_13_rag_part1_embeddings_cosine/embeddings_cosine_demo.py) | Embeddings + cosine similarity |
+| 14  | RAG Part 2     | [doc_search.py](video_14_rag_part2_doc_search/doc_search.py)                                 | Doc search over 7 files + 4 limits |
 
 ---
 
@@ -60,6 +61,9 @@ Every video just fixes **one problem** from the video before it:
 | **Embedding**                           | A list of numbers (vector) representing the _meaning_ of text.                                           | `"vacation"` and `"annual leave"` get very similar vectors.            |
 | **Pooling**                             | Combining token-level vectors inside an embedding model into one sentence vector.                        | Gives 1 fixed-size vector (e.g. 768 dims) per document/query.          |
 | **Cosine Similarity**                   | Measures the angle between two vectors (`-1` to `1`) to check semantic similarity.                       | `1.0` = same meaning, `0` = unrelated, `-1` = opposite.                |
+| **Chunking**                            | Splitting a large document into smaller focused pieces before embedding.                                 | Prevents blurry embeddings and avoids blowing the LLM context window.  |
+| **UTF-8 Encoding**                      | Standard rulebook mapping bytes (`0`/`1`) to characters/symbols on every OS.                             | Makes symbols like `₹` and emojis read cleanly on Windows/Mac/Linux.   |
+| **Score Threshold**                     | Minimum cosine similarity required before accepting a search result.                                     | Stops irrelevant queries (e.g. `0.12`) from polluting the LLM prompt.  |
 
 ---
 
@@ -454,6 +458,19 @@ messages.append({"role": "assistant", "content": full})
   - Query `"How many vacation days do I get?"` gave **768 dims**: HR policies scored `0.5893` (remote work — *"two **days**"*) and `0.5835` (20 days annual leave) — only `0.0058` apart — vs unrelated lunch (`0.4031`) and password reset (`0.3887`).
   - **Gotcha:** `nomic-embed-text` prefers task prefixes: `"search_query: "` for questions and `"search_document: "` for stored docs.
   - **Why `top_k` matters:** Because #1 and #2 can nearly tie, real RAG retrieves **`top_k`** chunks (e.g. 2–5), not just `top_1`, and lets the LLM pick the exact answer. (Production systems also add **reranking** or **hybrid search**.)
+
+---
+
+## V14 — RAG Part 2: Document Search (Without Chunking) & The 4 Big Limitations
+
+- **Full lecture notes (transcript-verified):** [notes.md](video_14_rag_part2_doc_search/notes.md) | **Code:** [doc_search.py](video_14_rag_part2_doc_search/doc_search.py) | **KB:** [knowledge_base/](video_14_rag_part2_doc_search/knowledge_base/)
+- **Pipeline:** `load_documents()` (7 `.txt` files → `{source, text}`) → `add_embeddings()` (adds `"vector"`) → `search()` (embed query, cosine similarity, sort descending with `lambda`, slice `[:top_k]`).
+- **Python basics highlight:** `with open(path, "r", encoding="utf-8") as f:` auto-closes files and reads symbols like `₹` safely across all OSes.
+- **Why intentionally skip chunking first?** To *prove* the **4 BIG limitations**:
+  1. **1 file = 1 embedding** → blurry/inaccurate vector when a file covers many topics → **Fix: Chunking!**
+  2. **Re-loading on every restart** → slow & expensive → **Fix: Save to JSON cache / Vector DB!**
+  3. **Sending whole file as context** → fills context window, slows & distracts small models (`qwen3:4b`) → **Fix: Chunking!**
+  4. **Irrelevant queries still return `top_k`** (e.g. `"Who is my best friend?"` → `0.12`) → **Fix: Similarity score threshold!**
 
 ---
 

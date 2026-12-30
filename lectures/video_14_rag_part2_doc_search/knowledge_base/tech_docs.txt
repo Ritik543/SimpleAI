@@ -1,0 +1,13 @@
+Technical Documentation - Zarvex API Platform
+
+Authentication
+All REST API endpoints require a Bearer token in the Authorization header. Tokens expire after 1 hour and can be refreshed via /auth/refresh.
+
+Rate Limits
+Standard API clients are limited to 100 requests per minute. Exceeding this limit returns HTTP 429 Too Many Requests.
+
+Environment Setup
+Use Python 3.11+ with a virtual environment. Configure BASE_URL, API_KEY, MODEL, and EMBED_MODEL in a local .env file.
+
+Logging & Monitoring
+Structured JSON logs are emitted to stdout and shipped to the central observability dashboard for alerting and debugging.
