@@ -27,6 +27,35 @@ Every video just fixes **one problem** from the video before it:
 
 ---
 
+## Key Definitions (Plain English — Read First!)
+
+| Term | What it means (simple words) | Example / Why it matters |
+| --- | --- | --- |
+| **LLM (Large Language Model)** | An AI model trained on lots of text that predicts the next token (word piece) to answer you. | `qwen3:4b-instruct` running locally on my PC. |
+| **Token** | A small chunk of text (~3–4 characters or part of a word) that an LLM reads and writes. | `"hello world"` ≈ 2 tokens. Context limits are counted in tokens. |
+| **Ollama** | A free tool that downloads and runs LLMs directly on my laptop (no cloud, no API bill). | Runs a local server at `http://127.0.0.1:11434/v1`. |
+| **OpenAI-Compatible API** | A standard request/response format (`client.chat.completions.create`) supported by OpenAI, Ollama, and many others. | Same Python code works locally or with cloud APIs by just changing `BASE_URL`. |
+| **CAS (Content-Addressable Storage)** | Saving files by the hash (fingerprint) of their contents instead of by filename. | Ollama avoids storing duplicate model layers twice. |
+| **`.env` File** | A hidden text file that stores settings/secrets (`BASE_URL`, `API_KEY`, `MODEL`) outside code. | Loaded with `load_dotenv()`. Never push `.env` to GitHub! |
+| **Stateless** | The server/LLM does **not** remember previous requests automatically. | Every API call starts from zero unless I send old messages again. |
+| **Conversation History (`messages[]`)** | A Python list holding the whole chat (`system`, `user`, `assistant`, `tool`) so the LLM has memory. | Sending this list every turn is what makes the AI "remember." |
+| **Context Window** | The max number of tokens an LLM can see in **one** request (history + new prompt + reply). | If a chat gets too long, old messages fall outside the window or fail. |
+| **Role (`system` / `user` / `assistant` / `tool`)** | Label telling the LLM *who* wrote each message in `messages[]`. | `system` = rules, `user` = me, `assistant` = AI, `tool` = Python output. |
+| **System Prompt** | Special instruction placed at index `[0]` with `role="system"` that shapes AI behavior and tone. | `"Reply clearly in 2-3 sentences."` |
+| **Tool / Function Calling** | Giving the LLM a list of Python functions it can *request* to run when it needs real/live data. | LLM asks for `get_weather(city="Delhi")`; Python runs it and sends the result back. |
+| **Tool Schema (`TOOLS`)** | JSON description of each tool (`name`, `description`, `parameters`) sent to the LLM. | Tells the LLM *what* a tool does and *what* arguments it needs. |
+| **Chained Tool Calling** | Calling multiple tools in sequence where Step 2 uses the output of Step 1. | `get_current_location()` → `"Delhi"` → `get_weather("Delhi")`. |
+| **Parallel Tool Calling** | Asking for 2+ independent tools in the **same** LLM response. | `get_current_time()` + `get_weather("Delhi")` together. |
+| **AI Agent / Agent Loop** | A loop (`while True` / `for step in range(MAX_STEPS)`) where the LLM keeps calling tools and thinking until it finishes. | Turns a chatbot into something that can do multi-step tasks. |
+| **MAX_STEPS** | A hard cap on how many tool-calling rounds the agent can take for one user question. | Prevents infinite loops if the model keeps calling tools forever. |
+| **ANSI Escape Codes** | Special text codes (like `\033[92m`) that tell the terminal to color text. | Green for AI replies, gray for debug logs, red for errors. |
+| **Streaming (`stream=True`)** | Sending the AI's reply **piece by piece (live)** as each token is generated, instead of waiting for the entire answer to finish first. | Makes the app feel instant like ChatGPT — even if total generation time is the same! |
+| **Chunk & Delta** | In streaming, the API returns many small objects (**chunks**). Each chunk's **`delta`** holds only the *new* tiny piece of text or tool call added since the last chunk. | Chunk 1 `delta="Hel"`, Chunk 2 `delta="lo"` → printed live as `Hello`. |
+| **`flush=True`** | Tells Python's `print()` to push text to the screen **immediately** instead of waiting for a newline. | Without it, streaming looks stuck until the end. |
+| **`KeyboardInterrupt` (`Ctrl+C`)** | The signal Python raises when the user presses `Ctrl+C` to stop what's running. | Catching it with `try/except` exits or cancels cleanly without an ugly crash. |
+
+---
+
 ## V01 — Roadmap
 - Path: `Basic Assistant` → `Prompt Eng` → `Tool Calling` → `RAG` → `AI Agents` → `MCP` → `Memory` → `Multi-Agent` → `LangChain/LangGraph` → `Production`
 - **Why no frameworks yet?** Learn raw API + loops first. Frameworks are just wrappers over this same code.
