@@ -1,4 +1,4 @@
-# My SimpleAI Notebook — Videos 01 to 12
+# My SimpleAI Notebook — Videos 01 to 13
 
 > Written like personal handwritten notebook notes while watching the playlist. Every term is explained in plain English with mini diagrams, traces, and margin notes — read top → bottom to revise everything in one go.
 
@@ -6,7 +6,7 @@
 
 ## Overall Flow (the whole story on 1 line)
 
-`Setup Ollama` → `1 API call` → `.env + while loop` → `memory (messages[])` → `system prompt` → `tool calling` → `tool with params` → `agent loop (chained tools)` → `debug logs + MAX_STEPS` → `streaming` → `streaming agent + Ctrl+C`
+`Setup Ollama` → `1 API call` → `.env + while loop` → `memory (messages[])` → `system prompt` → `tool calling` → `tool with params` → `agent loop (chained tools)` → `debug logs + MAX_STEPS` → `streaming` → `streaming agent + Ctrl+C` → `RAG Part 1 (embeddings + cosine similarity)`
 
 Every video just fixes **one problem** from the video before it:
 
@@ -24,6 +24,7 @@ Every video just fixes **one problem** from the video before it:
 | 10 | Debug + Polish | [debug_logging_agent.py](video_10_debug_logging_and_polish/debug_logging_agent.py) | Logs, colors, `MAX_STEPS` |
 | 11 | Streaming | [streaming_basics.py](video_11_streaming_responses/streaming_basics.py) | Word-by-word reply |
 | 12 | Stream + Tools | [streaming_agent.py](video_12_streaming_agent_ctrl_c/streaming_agent.py) | Live text + tools + `Ctrl+C` |
+| 13 | RAG Part 1 | [embeddings_cosine_demo.py](video_13_rag_part1_embeddings_cosine/embeddings_cosine_demo.py) | Embeddings + cosine similarity |
 
 ---
 
@@ -55,6 +56,9 @@ Every video just fixes **one problem** from the video before it:
 | **TTFT (Time To First Token)** | How long the user waits before seeing the very first word appear. | Streaming lowers TTFT dramatically. |
 | **`flush=True`** | Forces `print()` to show text immediately instead of buffering until a newline. | Without it, streaming looks frozen until the end. |
 | **`KeyboardInterrupt` (`Ctrl+C`)** | Signal Python raises when the user presses `Ctrl+C` to stop execution. | Catch with `try/except` to exit/cancel cleanly. |
+| **Embedding** | A list of numbers (vector) representing the *meaning* of text. | `"vacation"` and `"annual leave"` get very similar vectors. |
+| **Pooling** | Combining token-level vectors inside an embedding model into one sentence vector. | Gives 1 fixed-size vector (e.g. 768 dims) per document/query. |
+| **Cosine Similarity** | Measures the angle between two vectors (`-1` to `1`) to check semantic similarity. | `1.0` = same meaning, `0` = unrelated, `-1` = opposite. |
 
 ---
 
@@ -396,6 +400,17 @@ messages.append({"role": "assistant", "content": full})
 - Two clean spots to wrap in `try ... except KeyboardInterrupt:`:
   1. Around `input("\nMIK: ")` → print `"Exiting..."` and `break` out of the program cleanly.
   2. Around the streaming agent loop → print `"\n[Interrupted]"` and return right back to the `MIK: ` prompt (just like canceling a reply in Claude/ChatGPT!).
+
+---
+
+## V13 — RAG Part 1: Embeddings & Cosine Similarity
+
+- **Full lecture notes:** [notes.md](video_13_rag_part1_embeddings_cosine/notes.md) | **Code:** [embeddings_cosine_demo.py](video_13_rag_part1_embeddings_cosine/embeddings_cosine_demo.py)
+- **Why RAG?** Base LLMs only know training data — not my private notes or company policies. RAG searches my docs and feeds the relevant text into the prompt.
+- **Keyword vs. Semantic Search:** Keyword search fails on synonyms (`"vacation"` ≠ `"annual leave"`). Semantic search compares **meaning** using embeddings.
+- **Embeddings (`nomic-embed-text`):** Run `ollama pull nomic-embed-text`, then call `client.embeddings.create(model="nomic-embed-text", input=text)` to get a 768-dimension float vector (`response.data[0].embedding`).
+- **Pooling:** Averages/combines each token's vector into **one** vector for the whole sentence or chunk.
+- **Cosine similarity (`-1` to `1`):** Compares the angle between vectors: `(A · B) / (||A|| * ||B||)`. Closer to `1` = closer meaning; `0` = unrelated; `-1` = opposite.
 
 ---
 
