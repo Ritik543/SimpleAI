@@ -442,12 +442,14 @@ messages.append({"role": "assistant", "content": full})
 
 ## V13 — RAG Part 1: Embeddings & Cosine Similarity
 
-- **Full lecture notes:** [notes.md](video_13_rag_part1_embeddings_cosine/notes.md) | **Code:** [embeddings_cosine_demo.py](video_13_rag_part1_embeddings_cosine/embeddings_cosine_demo.py)
-- **Why RAG?** Base LLMs only know training data — not my private notes or company policies. RAG searches my docs and feeds the relevant text into the prompt.
-- **Keyword vs. Semantic Search:** Keyword search fails on synonyms (`"vacation"` ≠ `"annual leave"`). Semantic search compares **meaning** using embeddings.
-- **Embeddings (`nomic-embed-text`):** Run `ollama pull nomic-embed-text`, then call `client.embeddings.create(model="nomic-embed-text", input=text)` to get a 768-dimension float vector (`response.data[0].embedding`).
-- **Pooling:** Averages/combines each token's vector into **one** vector for the whole sentence or chunk.
-- **Cosine similarity (`-1` to `1`):** Compares the angle between vectors: `(A · B) / (||A|| * ||B||)`. Closer to `1` = closer meaning; `0` = unrelated; `-1` = opposite.
+- **Full lecture notes (transcript-verified):** [notes.md](video_13_rag_part1_embeddings_cosine/notes.md) | **Code:** [embeddings_cosine_demo.py](video_13_rag_part1_embeddings_cosine/embeddings_cosine_demo.py)
+- **Why RAG?** Up to V12, my agent only knows (1) LLM training data and (2) tool outputs. For internal company docs (leave/medical/tech/RCA/hiring policies), without RAG it says *"I don't know"* or **hallucinates confidently**. Retraining is too slow/costly — RAG pastes relevant retrieved context into the prompt instead.
+- **Keyword vs. Semantic Search:** Exact string matching fails on synonyms (`"leaves"` vs `"days off"` vs `"vacation"` vs `"holiday"`). Semantic search matches **meaning** using embeddings.
+- **Model naming:** `nomic-embed-text:latest` = family (`nomic`) + task (`embed`) + base (`text`) + version (`latest`), **274 MB**, **768 dims**. (Chat models generate text; embedding models represent meaning for search.)
+- **Embeddings & batch input:** `client.embeddings.create(model=..., input=...)` accepts either a single string or a list of strings (returning `response.data[i].embedding`, all length 768). **Pooling** combines token-level vectors into **one** final sentence vector.
+- **Cosine similarity (`-1` to `1`):** Compares **angle (direction)**, ignoring length — `(1, 0)` and `(2, 0)` → `1.0`; perpendicular `(1, 0)` and `(0, 1)` → `0.0`. Formula: `np.dot(a, b) / (np.linalg.norm(a) * np.linalg.norm(b))`.
+  - Instructor demo: `"Python is a programming language"` vs `"Python is used to write AI-related code snippets"` → **`0.70`**; vs `"I love eating apples every morning"` → **`0.33`**.
+- **Golden rule & limitation:** Always embed the **query** and the **knowledge base** with the **exact same embedding model**. Switching models later means regenerating **all** stored embeddings.
 - **Real experiment finding (good interview point!):**
   - Query `"How many vacation days do I get?"` gave **768 dims**: HR policies scored `0.5893` (remote work — *"two **days**"*) and `0.5835` (20 days annual leave) — only `0.0058` apart — vs unrelated lunch (`0.4031`) and password reset (`0.3887`).
   - **Gotcha:** `nomic-embed-text` prefers task prefixes: `"search_query: "` for questions and `"search_document: "` for stored docs.
