@@ -87,7 +87,37 @@ ollama pull nomic-embed-text
 
 ---
 
-## 6. What Comes Next (RAG Part 2)
+## 6. Real Experiment Findings (Important for Prep & Interviews!)
+
+### My Actual Output
+```text
+Query: How many vacation days do I get?
+Embedding dimensions: 768
+
+Ranked results (highest cosine similarity first):
+  [0.5893] Remote work is allowed up to two days per week with manager approval.
+  [0.5835] Employees receive 20 days of paid annual leave per calendar year.
+  [0.4031] Lunch is served in the office cafeteria between 12:30 PM and 2:00 PM.
+  [0.3887] To reset your company laptop password, visit the IT self-service portal.
+```
+
+### What I Observed & Why It Happened
+1. **Semantic grouping clearly worked:** Both HR-policy sentences scored way higher (`~0.58–0.59`) than unrelated docs (lunch `0.4031`, password reset `0.3887`).
+2. **Why did "Remote work" (`0.5893`) slightly beat "Annual leave" (`0.5835`)?**
+   - Only **`0.0058` apart** — practically a tie!
+   - **Shared keyword & topic:** Both are HR policy sentences and both contain `"days"` (*"two **days** per week"* vs *"20 **days** of paid annual leave"*).
+   - **Missing task prefixes for `nomic-embed-text`:** `nomic-embed-text` was trained specifically with asymmetric prefixes:
+     - Query: `"search_query: " + query`
+     - Document: `"search_document: " + doc`  
+     Without those prefixes, query-to-document ranking can be slightly noisier.
+3. **Key RAG takeaway (`top_k`, never just `top_1`):**
+   - Never rely on only the single #1 similarity match!
+   - Real RAG systems retrieve **`top_k`** chunks (e.g. top 2–3 or 5) and pass them all to the LLM — the LLM reads all of them and picks the exact answer (*"20 days of paid annual leave"*).
+   - Optional next-level upgrade in production RAG: **reranking** (a cross-encoder/LLM re-scores the top-k chunks for precision) and **hybrid search** (keyword BM25 + semantic embeddings combined).
+
+---
+
+## 7. What Comes Next (RAG Part 2)
 - Storing embeddings in a real **vector database** (e.g., ChromaDB) instead of re-embedding every time.
 - **Chunking** long documents into smaller overlapping pieces.
 - Connecting retrieval directly into the AI agent loop (Videos 09–12) as a knowledge-base tool!

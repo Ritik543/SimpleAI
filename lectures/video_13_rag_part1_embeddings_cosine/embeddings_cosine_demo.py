@@ -91,17 +91,25 @@ if __name__ == "__main__":
         query_vec = get_embedding(query)
         print(f"Embedding dimensions: {len(query_vec)}\n")
 
-        # Score every document against the query
+        # Score every document against the query (4 docs total):
+        # 1. Paid annual leave (20 days)   2. Lunch timings
+        # 3. Password reset portal         4. Remote work policy
+        # Each 'doc' is one full sentence/line string from the 'documents' list (not a single word).
+        # In real RAG apps, each 'doc' is typically a sentence or paragraph chunk from a file/PDF.
         scored = []
         for doc in documents:
-            doc_vec = get_embedding(doc)
+            doc_vec = get_embedding(doc)  # 1 vector represents the whole sentence (via pooling)
             score = cosine_similarity(query_vec, doc_vec)
             scored.append((score, doc))
 
         # Sort highest similarity first
+        # Each item in 'scored' is a tuple: (score, doc)
+        # key=lambda x: x[0] tells sort() to compare by 'score' (index 0)
+        # reverse=True puts the highest score (most relevant doc) at the top
         scored.sort(key=lambda x: x[0], reverse=True)
 
         print("Ranked results (highest cosine similarity first):")
+        # Unpack each (score, doc) tuple; :.4f formats score to 4 decimal places (e.g. 0.8421)
         for score, doc in scored:
             print(f"  [{score:.4f}] {doc}")
 
