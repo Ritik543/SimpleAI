@@ -470,7 +470,11 @@ messages.append({"role": "assistant", "content": full})
   1. **1 file = 1 embedding** → blurry/inaccurate vector when a file covers many topics → **Fix: Chunking!**
   2. **Re-loading on every restart** → slow & expensive → **Fix: Save to JSON cache / Vector DB!**
   3. **Sending whole file as context** → fills context window, slows & distracts small models (`qwen3:4b`) → **Fix: Chunking!**
-  4. **Irrelevant queries still return `top_k`** (e.g. `"Who is my best friend?"` → `0.12`) → **Fix: Similarity score threshold!**
+  4. **Irrelevant queries still return `top_k`** (e.g. `"Who is my best friend?"` → still returned `0.49`!) → **Fix: Similarity score threshold!**
+- **My real run proof (whole-doc problem!):**
+  - `"How many days will I get for maternity leave?"` → `leave_policy.txt` (**`0.70`**, 820 chars), `medical_policy.txt` (`0.58`), `travel_expenses.txt` (`0.54`).
+  - `"Who is my best friend in my office?"` (NOT in any file!) → **still returned** `hr_docs.txt` (**`0.49`**), `leave_policy.txt` (`0.43`), `travel_expenses.txt` (`0.41`) — only a **`0.05` gap** below `0.54`!
+  - **Why chunking is essential:** Whole-file embeddings are blurry (mix multiple topics), waste context sending unnecessary text, and make it hard to separate real hits from irrelevant ones with a threshold.
 
 ---
 

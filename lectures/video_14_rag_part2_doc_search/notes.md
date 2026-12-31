@@ -91,7 +91,29 @@ Each file becomes one dictionary inside the `documents` list:
 | **1** | **1 file = 1 embedding** | A huge file with many topics gets squeezed into **one** 768-number vector → **"blurry" / inaccurate** representation! | **Chunking** — split each file into small focused chunks and embed each chunk. |
 | **2** | **Reloading on every restart** | Calling `load_documents()` + `add_embeddings()` every time the agent starts is **slow & expensive** for thousands of files. | **Cache / Persist** embeddings to a JSON file or **Vector DB** (e.g. ChromaDB) and reload on startup. |
 | **3** | **Sending the whole file to LLM** | A 14-line file is fine, but a huge policy PDF blows the **context window**, slows down replies, and **distracts small models** like `qwen3:4b`. | **Chunking** — send *only* the relevant chunk, not the entire document! |
-| **4** | **Irrelevant queries still return `top_k`** | Asking *"Who is my best friend in my office?"* gives tiny scores (`0.12`, `0.01`), yet our code **still** hands those docs to the LLM → confusion! | **Score Threshold** — if the top score is below a cutoff (e.g. `< 0.4`), return *"nothing relevant found in the knowledge base."* |
+| **4** | **Irrelevant queries still return `top_k`** | Asking *"Who is my best friend in my office?"* gives scores around `0.41–0.49`, yet our code **still** hands those docs to the LLM → confusion/hallucination! | **Score Threshold** — if the top score is below a cutoff (e.g. `< 0.50` / tuned threshold), return *"nothing relevant found in the knowledge base."* |
+
+### My Real Experiment Proof (Whole-Document Problems Caught Live!)
+```text
+Embedded 7 documents.
+
+User Query = How many days will I get for maternity leave?
+  [0.70] leave_policy.txt (820 chars)
+  [0.58] medical_policy.txt (664 chars)
+  [0.54] travel_expenses.txt (602 chars)
+
+User Query = Who is my best friend in my office?
+  [0.49] hr_docs.txt (663 chars)
+  [0.43] leave_policy.txt (820 chars)
+  [0.41] travel_expenses.txt (602 chars)
+```
+
+**What this output proves about whole-document search:**
+1. **Context bloat (even on tiny files!):** For maternity leave, `leave_policy.txt` (`0.70`) is the right file, **but** sending all **820 chars** sends casual leave, earned leave, sick leave, and portal instructions when we only needed ~2 sentences. On a real 50-page HR PDF, sending the whole file breaks the context window and confuses small LLMs.
+2. **Blurry whole-file scores:** `travel_expenses.txt` (`0.54`) showed up in `top_3` for maternity leave just because it shares generic company-policy vocabulary!
+3. **Dangerous score overlap on irrelevant queries:** *"Who is my best friend in my office?"* does **not** exist in any doc — yet `hr_docs.txt` still scored **`0.49`**, right next to `travel_expenses.txt` (`0.54`) from the *real* query (only a **`0.05` gap**!).
+   - With whole-document embeddings, unrelated questions still look *"moderately similar"* (`0.41–0.49`), making it much harder to pick a clean cutoff threshold.
+   - **Chunking** fixes both problems: each small chunk is about *one* topic, so relevant chunks jump higher while irrelevant chunks stay much lower!
 
 ---
 
