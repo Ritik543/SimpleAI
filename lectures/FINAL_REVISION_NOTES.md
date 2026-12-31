@@ -1,5 +1,5 @@
 
-# My SimpleAI Notebook — Videos 01 to 14
+# My SimpleAI Notebook — Videos 01 to 15
 
 > Written like personal handwritten notebook notes while watching the playlist. Every term is explained in plain English with mini diagrams, traces, and margin notes — read top → bottom to revise everything in one go.
 
@@ -7,7 +7,7 @@
 
 ## Overall Flow (the whole story on 1 line)
 
-`Setup Ollama` → `1 API call` → `.env + while loop` → `memory (messages[])` → `system prompt` → `tool calling` → `tool with params` → `agent loop (chained tools)` → `debug logs + MAX_STEPS` → `streaming` → `streaming agent + Ctrl+C` → `RAG Part 1 (embeddings + cosine similarity)` → `RAG Part 2 (doc search + 4 limitations)`
+`Setup Ollama` → `1 API call` → `.env + while loop` → `memory (messages[])` → `system prompt` → `tool calling` → `tool with params` → `agent loop (chained tools)` → `debug logs + MAX_STEPS` → `streaming` → `streaming agent + Ctrl+C` → `RAG Part 1 (embeddings + cosine similarity)` → `RAG Part 2 (doc search + 4 limits)` → `RAG Part 3 (chunking + vector_store.json)`
 
 Every video just fixes **one problem** from the video before it:
 
@@ -27,6 +27,7 @@ Every video just fixes **one problem** from the video before it:
 | 12  | Stream + Tools | [streaming_agent.py](video_12_streaming_agent_ctrl_c/streaming_agent.py)                    | Live text + tools + `Ctrl+C`   |
 | 13  | RAG Part 1     | [embeddings_cosine_demo.py](video_13_rag_part1_embeddings_cosine/embeddings_cosine_demo.py) | Embeddings + cosine similarity |
 | 14  | RAG Part 2     | [doc_search.py](video_14_rag_part2_doc_search/doc_search.py)                                 | Doc search over 7 files + 4 limits |
+| 15  | RAG Part 3     | [chunk_search.py](video_15_rag_part3_chunking_vector_store/chunk_search.py)                  | Chunking + `vector_store.json`     |
 
 ---
 
@@ -64,6 +65,9 @@ Every video just fixes **one problem** from the video before it:
 | **Chunking**                            | Splitting a large document into smaller focused pieces before embedding.                                 | Prevents blurry embeddings and avoids blowing the LLM context window.  |
 | **UTF-8 Encoding**                      | Standard rulebook mapping bytes (`0`/`1`) to characters/symbols on every OS.                             | Makes symbols like `₹` and emojis read cleanly on Windows/Mac/Linux.   |
 | **Score Threshold**                     | Minimum cosine similarity required before accepting a search result.                                     | Stops irrelevant queries (e.g. `0.12`) from polluting the LLM prompt.  |
+| **Chunk Overlap**                       | Repeating a small slice of Chunk `i` at the start of Chunk `i+1`.                                        | Keeps sentences/context intact across chunk boundaries.                |
+| **Vector Store**                        | Storage holding chunks + their embedding vectors (JSON file or Vector DB).                               | Avoids recomputing embeddings on every restart.                        |
+| **Batching**                            | Sending multiple strings in one `embeddings.create(input=[...])` call.                                   | Cuts HTTP round trips (40 chunks in batches of 10 = just 4 calls!).    |
 
 ---
 
@@ -475,6 +479,19 @@ messages.append({"role": "assistant", "content": full})
   - `"How many days will I get for maternity leave?"` → `leave_policy.txt` (**`0.70`**, 820 chars), `medical_policy.txt` (`0.58`), `travel_expenses.txt` (`0.54`).
   - `"Who is my best friend in my office?"` (NOT in any file!) → **still returned** `hr_docs.txt` (**`0.49`**), `leave_policy.txt` (`0.43`), `travel_expenses.txt` (`0.41`) — only a **`0.05` gap** below `0.54`!
   - **Why chunking is essential:** Whole-file embeddings are blurry (mix multiple topics), waste context sending unnecessary text, and make it hard to separate real hits from irrelevant ones with a threshold.
+
+---
+
+## V15 — RAG Part 3: Chunking & Local Vector Store (`vector_store.json`)
+
+- **Full lecture notes (transcript-verified):** [notes.md](video_15_rag_part3_chunking_vector_store/notes.md) | **Code:** [chunk_search.py](video_15_rag_part3_chunking_vector_store/chunk_search.py)
+- **Chunk definition:** *"A small piece of a document focused enough to match a query and complete enough to be understood on its own."* (Common size: **512–1024 tokens**; here **1 section = 1 chunk** split on `"\n\n"`.)
+- **Pipeline upgrade:** `chunk_document()` (assigns `chunk_id`, strips whitespace, skips empties) → `create_chunks()` (uses **`chunks.extend(...)`**, NOT `append`!) → `add_embeddings()` → `save_vector_store()` / `load_vector_store()`.
+- **Local persistence:** If `os.path.exists(VECTOR_STORE_FILE)` → load `vector_store.json` instantly (`json.load`); else build → embed → save (`json.dump(..., indent=4)`).
+- **3 remaining limits:**
+  1. **Stale `vector_store.json`** when `knowledge_base/` files change.
+  2. **Model/dimension mismatch** (`nomic-embed-text` = **768**, `mxbai-embed-large` = **1024**) → store `embed_model` inside JSON to detect changes!
+  3. **1 chunk = 1 API call** → use **batching** (e.g. 10 chunks per call; OpenAI allows up to 2,048).
 
 ---
 
