@@ -35,11 +35,11 @@ What You Learn in This Video:
 ===============================================================================
 """
 
-from openai import OpenAI
-from dotenv import load_dotenv
+import os
 import json
 import math
-import os
+from openai import OpenAI
+from dotenv import load_dotenv
 
 load_dotenv()  # by default looks for .env file
 
@@ -48,25 +48,20 @@ client = OpenAI(
     api_key=os.getenv("API_KEY") or os.getenv("OLLAMA_API_KEY", "ollama"),
 )
 
-# Embedding model (must match the model used for both stored chunks and user queries!)
 EMBED_MODEL = os.getenv("EMBED_MODEL", "nomic-embed-text")
 
+# Reuse the 7 .txt files from Video 14 and save vector_store.json inside Video 15
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
-
-# Reuse the 7 .txt files from Video 14 (without copying/modifying Video 14!)
-DEFAULT_KB_FOLDER = os.path.join(
+KB_FOLDER = os.getenv("KB_FOLDER") or os.path.join(
     os.path.dirname(SCRIPT_DIR), "video_14_rag_part2_doc_search", "knowledge_base"
 )
-KB_FOLDER = os.getenv("KB_FOLDER") or DEFAULT_KB_FOLDER
-
-# Save vector_store.json inside Video 15's folder (can override with VECTOR_STORE_FILE in .env)
 VECTOR_STORE_FILE = os.getenv("VECTOR_STORE_FILE") or os.path.join(
     SCRIPT_DIR, "vector_store.json"
 )
 
 
+# Get the embedding of a text from Embedding model
 def get_embedding(text):
-    """Get the embedding vector (list of floats) for a piece of text."""
     response = client.embeddings.create(
         model=EMBED_MODEL,
         input=text,
@@ -74,145 +69,138 @@ def get_embedding(text):
     return response.data[0].embedding
 
 
-def cosine_similarity(vec_a, vec_b):
-    """Get cosine similarity between two vectors (-1 to 1; closer to 1 = more similar).
-
-    NumPy equivalent (if numpy is installed via pip install numpy):
-        return float(np.dot(vec_a, vec_b) / (np.linalg.norm(vec_a) * np.linalg.norm(vec_b)))
-    """
-    dot_product = sum(a * b for a, b in zip(vec_a, vec_b))
-    norm_a = math.sqrt(sum(a * a for a in vec_a))
-    norm_b = math.sqrt(sum(b * b for b in vec_b))
-
+# Get the cosine similarity between two vectors (-1 to 1; closer to 1 = more similar)
+# NumPy equivalent: numpy.dot(A, B) / (numpy.linalg.norm(A) * numpy.linalg.norm(B))
+def cosine_similarity(A, B):
+    dot_prod = sum(a * b for a, b in zip(A, B))
+    norm_a = math.sqrt(sum(a * a for a in A))
+    norm_b = math.sqrt(sum(b * b for b in B))
     if norm_a == 0 or norm_b == 0:
         return 0.0
+    return dot_prod / (norm_a * norm_b)
 
-    return dot_product / (norm_a * norm_b)
 
-
+# Load all .txt documents from KB_FOLDER
 def load_documents(folder=KB_FOLDER):
-    """Load all .txt files from folder into a list of dicts: {source, text}."""
     documents = []
 
-    for name in sorted(os.listdir(folder)):
-        if not name.endswith(".txt"):
+    # os.listdir(folder) returns a list of filenames inside 'folder'
+    # sorted() puts those filenames in clean alphabetical order
+    for filename in sorted(os.listdir(folder)):
+        if not filename.endswith(".txt"):
             continue
 
-        path = os.path.join(folder, name)
+        path = os.path.join(folder, filename)
         with open(path, "r", encoding="utf-8") as f:
-            documents.append({
-                "source": name,
-                "text": f.read(),
-            })
+            documents.append(
+                {
+                    "source": filename,
+                    "text": f.read(),
+                }
+            )
 
     return documents
 
 
+# Add embeddings in the chunks
+def add_embeddings(chunks):
+    for chunk in chunks:
+        vector = get_embedding(chunk["text"])
+        chunk["vector"] = vector
+
+    return chunks
+
+
+# Search method to search the top_k chunks for a user_query
+def search(query, chunks, top_k=3):
+    query_vector = get_embedding(query)
+
+    results = []
+    for chunk in chunks:
+        score = cosine_similarity(query_vector, chunk["vector"])
+        results.append(
+            {
+                "score": float(score),
+                "source": chunk["source"],
+                "chunk_id": chunk["chunk_id"],
+                "text": chunk["text"],
+                "size": len(chunk["text"]),
+            }
+        )
+
+    # Sort descending by score so the best matching chunks come first
+    results.sort(key=lambda rec: rec["score"], reverse=True)
+    return results[:top_k]
+
+
+# Takes one file and creates multiple chunks from it. One Section = One Chunk
 def chunk_document(document):
-    """Split one document dict into smaller section chunks (1 section = 1 chunk)."""
     chunks = []
     chunk_id = 0
 
-    # Split wherever there is a blank line ("\n\n") between sections
     for part in document["text"].split("\n\n"):
-        cleaned = part.strip()  # remove leading/trailing spaces & newlines
-
-        # Skip empty chunks (e.g. extra blank lines at end of file)
-        if cleaned:
-            chunks.append({
-                "source": document["source"],
-                "chunk_id": chunk_id,
-                "text": cleaned,
-            })
+        part = part.strip()  # remove extra spaces/newlines around the chunk
+        if part:
+            chunks.append(
+                {
+                    "source": document["source"],
+                    "chunk_id": chunk_id,
+                    "text": part,
+                }
+            )
             chunk_id += 1
 
     return chunks
 
 
-def create_chunks(folder=KB_FOLDER):
-    """Load all documents and split every document into one flat list of chunks."""
-    documents = load_documents(folder)
+# Loads the knowledge base and creates chunks from each document
+def create_chunks():
+    documents = load_documents()
     chunks = []
 
-    for doc in documents:
-        # extend() adds every chunk from this file directly into 'chunks' (flat list)
-        # Note: append() would create a nested list of lists — we do NOT want that!
-        chunks.extend(chunk_document(doc))
+    for document in documents:
+        # extend() adds every chunk directly into 'chunks' (flat list, not nested)
+        chunks.extend(chunk_document(document))
 
     return chunks
 
 
-def add_embeddings(chunks):
-    """Generate and attach an embedding vector to every chunk dict."""
-    for chunk in chunks:
-        chunk["vector"] = get_embedding(chunk["text"])
-    return chunks
+# Testing method
+def test(user_query, chunks, top_k=3):
+    print(f"\nUser Query: {user_query}\n")
+
+    results = search(user_query, chunks, top_k)
+
+    for r in results:
+        print(f" {r['score']:.2f} - {r['source']} (chunk {r['chunk_id']}) - {r['size']} characters.")
+        print(f"   {r['text']}\n")
 
 
-def save_vector_store(chunks, file_path=VECTOR_STORE_FILE):
-    """Save chunks (with their embedding vectors) to a local JSON file."""
-    # "w" = write mode (creates file or overwrites it)
-    # indent=4 formats the JSON nicely so humans can read it easily
-    with open(file_path, "w", encoding="utf-8") as f:
+# Save chunks (with vectors) to vector_store.json
+def save_vector_store(chunks):
+    with open(VECTOR_STORE_FILE, "w", encoding="utf-8") as f:
         json.dump(chunks, f, indent=4)
 
 
-def load_vector_store(file_path=VECTOR_STORE_FILE):
-    """Load previously saved chunks (with vectors) from a local JSON file."""
-    with open(file_path, "r", encoding="utf-8") as f:
-        return json.load(f)
+# Load saved chunks (with vectors) from vector_store.json
+def load_vector_store():
+    with open(VECTOR_STORE_FILE, "r", encoding="utf-8") as f:
+        return json.load(f)  # returns the chunks
 
 
-def search(user_query, chunks, top_k=3):
-    """Search for the top_k most relevant chunks across ALL documents."""
-    query_vector = get_embedding(user_query)
-    results = []
+# Let's start testing
+chunks = []
 
-    for chunk in chunks:
-        score = cosine_similarity(query_vector, chunk["vector"])
-        results.append({
-            "score": score,
-            "source": chunk["source"],
-            "chunk_id": chunk["chunk_id"],
-            "text": chunk["text"],
-            "size": len(chunk["text"]),
-        })
+if os.path.exists(VECTOR_STORE_FILE):
+    chunks = load_vector_store()
+    print(f"Loaded {len(chunks)} chunks from the vector store file {VECTOR_STORE_FILE}")
+else:
+    chunks = create_chunks()
+    chunks = add_embeddings(chunks)
+    save_vector_store(chunks)
+    print(f"Created and embedded {len(chunks)} chunks and saved to the vector store file {VECTOR_STORE_FILE}")
 
-    # Sort descending so highest similarity chunk comes first
-    results.sort(key=lambda record: record["score"], reverse=True)
-    return results[:top_k]
+print(f"We have embedded {len(chunks)} chunks from our Knowledge Base")
 
-
-def test(user_query, chunks, top_k=3):
-    """Run a chunk search and print the top_k matching chunks with their text."""
-    print(f"\nUser Query = {user_query}")
-    results = search(user_query, chunks, top_k=top_k)
-
-    for record in results:
-        print(
-            f"  [{record['score']:.2f}] {record['source']} "
-            f"(chunk {record['chunk_id']}, {record['size']} chars)"
-        )
-        print(f"    -> {record['text']}")
-
-
-if __name__ == "__main__":
-    try:
-        # Check if vector_store.json already exists so we don't re-embed every restart!
-        if os.path.exists(VECTOR_STORE_FILE):
-            chunks = load_vector_store()
-            print(f"Loaded {len(chunks)} chunks from vector store: {VECTOR_STORE_FILE}")
-        else:
-            chunks = create_chunks()
-            chunks = add_embeddings(chunks)
-            save_vector_store(chunks)
-            print(
-                f"Created and embedded {len(chunks)} chunks and saved to: {VECTOR_STORE_FILE}"
-            )
-
-        # Multi-topic query: answer spans BOTH leave_policy.txt and medical_policy.txt!
-        test("What are the benefits of maternity leaves?", chunks, top_k=3)
-
-    except Exception as e:
-        print("Error running chunk search:", e)
-        print("Tip: Run 'ollama serve' and 'ollama pull nomic-embed-text' first.")
+user_query = "What are the benefits of Maternity Leave ?"
+test(user_query, chunks, 3)

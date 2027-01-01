@@ -85,7 +85,8 @@ def load_documents(folder=KB_FOLDER):
     """Load all .txt files from folder into a list of dicts: {source, text}."""
     documents = []
 
-    # sorted() keeps filenames in clean alphabetical order
+    # os.listdir(folder) returns a list of all file & folder names inside 'folder' (names only, not full paths)
+    # sorted() puts those filenames in clean alphabetical order
     for name in sorted(os.listdir(folder)):
         # Safety check: only load .txt files for now
         if not name.endswith(".txt"):
